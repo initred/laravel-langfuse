@@ -5,6 +5,14 @@ All notable changes to `initred/laravel-langfuse` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-11-30
+
+### Changed
+
+- **Development dependencies** - PHPStan is no longer capped below 2.3.6 in
+  development. `pestphp/pest-plugin-type-coverage` 5.1.1 works with newer PHPStan,
+  so the dev constraint moved to it and `laravel/ai` 1.4.1. No runtime changes.
+
 ## [1.1.0] - 2026-11-23
 
 ### Changed
