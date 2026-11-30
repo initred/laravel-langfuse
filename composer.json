@@ -32,10 +32,10 @@
         "orchestra/testbench": "^11.3",
         "pestphp/pest": "^5.3.5",
         "pestphp/pest-plugin-laravel": "^5.0.1",
-        "pestphp/pest-plugin-type-coverage": "^5.1",
+        "pestphp/pest-plugin-type-coverage": "^5.1.1",
         "phpdocumentor/reflection-docblock": "^5.6.3|^6.0",
         "phpstan/extension-installer": "^1.4.3",
-        "phpstan/phpstan": ">=2.3.5 <2.3.6",
+        "phpstan/phpstan": "^2.3.5",
         "symfony/polyfill-uuid": "^1.20"
     },
     "conflict": {
