@@ -28,12 +28,14 @@ use Laravel\Ai\Events\PromptingAgent;
 use Laravel\Ai\Events\StreamingAgent;
 use Laravel\Ai\Events\ToolFailed;
 use Laravel\Ai\Events\ToolInvoked;
+use Laravel\Ai\Exceptions\StreamErrorException;
 use Laravel\Ai\Promptable;
 use Laravel\Ai\Prompts\AgentPrompt;
 use Laravel\Ai\Responses\AgentResponse;
 use Laravel\Ai\Responses\Data\Meta;
 use Laravel\Ai\Responses\Data\TextUsage;
 use Laravel\Ai\Responses\StreamedAgentResponse;
+use Laravel\Ai\Streaming\Events\Error as StreamError;
 use Laravel\Ai\Streaming\Events\StreamEnd;
 use Laravel\Ai\Streaming\Events\TextDelta;
 use Tests\Fixtures\LaravelAi\RememberingTestAgent;
@@ -407,6 +409,58 @@ it('records a failed run as an error generation and ends the owned trace', funct
         ->and(traceBodies($fake)[0]['metadata']['error'])->toBe('Provider is down')
         ->and($fake->currentTrace())->toBeInstanceOf(NullLangfuseTrace::class);
 });
+
+it('records the usage a provider reported before a stream failed', function () {
+    $fake = makeLangfuseClient();
+    $subscriber = makeSubscriber($fake);
+    $prompt = makeAgentPrompt();
+
+    $subscriber->handlePromptingAgent(new StreamingAgent(invocationId: 'inv-1', prompt: $prompt));
+    $subscriber->handleAgentFailed(new AgentFailed(
+        invocationId: 'inv-1',
+        prompt: $prompt,
+        exception: new StreamErrorException(new StreamError(
+            id: 'evt-1',
+            type: 'overloaded_error',
+            message: 'Overloaded',
+            recoverable: false,
+            timestamp: 1,
+            usage: new TextUsage(inputTokens: 100, outputTokens: 20, cacheReadInputTokens: 60),
+        )),
+    ));
+
+    $generation = generationBodies($fake)[0];
+
+    expect($generation['level'])->toBe('ERROR')
+        ->and($generation['statusMessage'])->toBe('Overloaded')
+        ->and($generation['usage'])->toBe([
+            'input' => 40,
+            'output' => 20,
+            'total' => 120,
+            'details' => ['input_cached_tokens' => 60],
+        ]);
+});
+
+it('records no usage for a failed stream that reported none', function (Throwable $exception) {
+    $fake = makeLangfuseClient();
+    $subscriber = makeSubscriber($fake);
+    $prompt = makeAgentPrompt();
+
+    $subscriber->handlePromptingAgent(new StreamingAgent(invocationId: 'inv-1', prompt: $prompt));
+    $subscriber->handleAgentFailed(new AgentFailed(invocationId: 'inv-1', prompt: $prompt, exception: $exception));
+
+    expect(generationBodies($fake)[0])->not->toHaveKey('usage')
+        ->and($fake->generations()[0]->hasEnded())->toBeTrue();
+})->with([
+    'a stream that ended without an error event' => [fn () => new StreamErrorException],
+    'an error event without usage' => [fn () => new StreamErrorException(new StreamError(
+        id: 'evt-1',
+        type: 'overloaded_error',
+        message: 'Overloaded',
+        recoverable: false,
+        timestamp: 1,
+    ))],
+]);
 
 it('starts a new trace for the run after a failed one', function () {
     $fake = makeLangfuseClient();

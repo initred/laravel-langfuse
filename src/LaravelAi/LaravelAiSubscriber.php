@@ -29,6 +29,7 @@ use Laravel\Ai\Events\PromptingAgent;
 use Laravel\Ai\Events\StreamingAgent;
 use Laravel\Ai\Events\ToolFailed;
 use Laravel\Ai\Events\ToolInvoked;
+use Laravel\Ai\Exceptions\StreamErrorException;
 use Laravel\Ai\Responses\Data\TextUsage;
 
 class LaravelAiSubscriber
@@ -91,6 +92,10 @@ class LaravelAiSubscriber
      * trace, and the next run in a long-lived process (Octane, a queue worker) would
      * be recorded on it. laravel/ai sends no `AgentFailed` while a failover provider
      * may still retry the run.
+     *
+     * Since laravel/ai 1.4.3 a stream that fails carries the usage the provider
+     * reported before it failed. Those tokens are billed, so they are recorded on the
+     * generation. Earlier releases have no such property, hence the null coalescing.
      */
     public function handleAgentFailed(AgentFailed $event): void
     {
@@ -100,10 +105,15 @@ class LaravelAiSubscriber
 
         $body = $this->generationBodyFor($event, $event->prompt->model, $startTime);
 
+        $usage = $event->exception instanceof StreamErrorException
+            ? $event->exception->error->usage ?? null
+            : null;
+
         $trace->generation($body)->end(
             endTime: $this->formatTime(microtime(true)),
             statusMessage: $event->exception->getMessage(),
             level: ObservationLevel::ERROR,
+            usage: $usage === null ? null : $this->mapUsage($usage),
         );
 
         if (isset($this->ownedInvocations[$event->invocationId])) {
