@@ -5,6 +5,22 @@ All notable changes to `initred/laravel-langfuse` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-14
+
+### Added
+
+- **Laravel AI failed stream usage** - a stream that fails after the provider
+  already reported token usage records that usage on its `ERROR` generation, split
+  into the same keys as a completed run. Those tokens are billed but were not
+  counted before. Needs `laravel/ai` 1.4.3 or later; on earlier releases the failed
+  generation is recorded without usage, as before.
+
+### Changed
+
+- **Development dependencies** - tested against `laravel/ai` 1.6.0. The dev
+  constraint moved to 1.4.3, the first release that reports the usage of a failed
+  stream. The runtime requirement is unchanged.
+
 ## [1.1.1] - 2026-11-30
 
 ### Changed
